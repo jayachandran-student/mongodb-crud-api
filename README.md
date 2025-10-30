@@ -5,11 +5,11 @@ This project supports full CRUD operations with built-in validation and global e
 
 ---
 
-## 🚀 Live Demo (Optional)
+## 🚀 Live Demo 
 
-You can deploy this project easily on **Render**.  
-Example URL:  
-https://your-mongodb-crud-api.onrender.com
+**Render**.  
+Deployed URL:  
+https://mongodb-crud-api-96tf.onrender.com
 
 yaml
 Copy code
@@ -101,8 +101,6 @@ pgsql
 Copy code
 mongodb-crud-api/
 ├── index.js
-├── models/
-│ └── User.js
 ├── .env
 ├── package.json
 └── README.md

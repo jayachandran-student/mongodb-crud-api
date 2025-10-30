@@ -1,62 +1,103 @@
 const express = require("express");
-const app = express();
-const PORT = 4000;
+const mongoose = require("mongoose");
+require("dotenv").config();
 
+const app = express();
 app.use(express.json());
 
-app.get("/", (req, res) => {
-  res.send("Welcome to the Express CRUD API 🚀");
+// Connect to MongoDB
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log("✅ MongoDB Connected"))
+  .catch(err => console.error("❌ Connection Error:", err));
+
+// Define Schema & Model
+const UserSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Name is required"],
+      trim: true,
+      minlength: [3, "Name must be at least 3 characters long"],
+    },
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      lowercase: true,
+      match: [/.+\@.+\..+/, "Please enter a valid email address"],
+    },
+  },
+  { timestamps: true }
+);
+
+const User = mongoose.model("User", UserSchema);
+
+// CRUD routes
+// CREATE
+app.post("/users", async (req, res, next) => {
+  try {
+    const user = await User.create(req.body);
+    res.status(201).json({ success: true, data: user });
+  } catch (err) {
+    next(err);
+  }
 });
 
-
-// Sample user data (in-memory)
-let users = [
-  { id: 1, name: "Jaya", email: "jaya@example.com" },
-  { id: 2, name: "Chandru", email: "chandru@example.com" },
-];
-
-// ✅ GET all users
-app.get("/users", (req, res) => {
-  res.json(users);
+// READ
+app.get("/users", async (req, res, next) => {
+  try {
+    const users = await User.find();
+    res.json({ success: true, data: users });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// ✅ GET user by ID
-app.get("/users/:id", (req, res) => {
-  const user = users.find((u) => u.id === parseInt(req.params.id));
-  if (!user) return res.status(404).json({ message: "User not found" });
-  res.json(user);
+// UPDATE
+app.put("/users/:id", async (req, res, next) => {
+  try {
+    const updatedUser = await User.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    if (!updatedUser)
+      return res.status(404).json({ success: false, message: "User not found" });
+    res.json({ success: true, data: updatedUser });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// ✅ POST (Add new user)
-app.post("/users", (req, res) => {
-  const newUser = {
-    id: users.length + 1,
-    name: req.body.name,
-    email: req.body.email,
-  };
-  users.push(newUser);
-  res.status(201).json(newUser);
+// DELETE
+app.delete("/users/:id", async (req, res, next) => {
+  try {
+    const deleted = await User.findByIdAndDelete(req.params.id);
+    if (!deleted)
+      return res.status(404).json({ success: false, message: "User not found" });
+    res.json({ success: true, message: "User deleted successfully" });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// ✅ PUT (Update user)
-app.put("/users/:id", (req, res) => {
-  const user = users.find((u) => u.id === parseInt(req.params.id));
-  if (!user) return res.status(404).json({ message: "User not found" });
+app.use((err, req, res, next) => {
+  console.error("💥 Error:", err.message);
 
-  user.name = req.body.name || user.name;
-  user.email = req.body.email || user.email;
-  res.json(user);
+  if (err.name === "ValidationError") {
+    const messages = Object.values(err.errors).map((val) => val.message);
+    return res.status(400).json({ success: false, errors: messages });
+  }
+
+  if (err.code === 11000) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Duplicate field value entered" });
+  }
+
+  res.status(500).json({ success: false, message: "Server Error" });
 });
 
-// ✅ DELETE user
-app.delete("/users/:id", (req, res) => {
-  const userIndex = users.findIndex((u) => u.id === parseInt(req.params.id));
-  if (userIndex === -1) return res.status(404).json({ message: "User not found" });
-
-  const deletedUser = users.splice(userIndex, 1);
-  res.json({ message: "User deleted", deletedUser });
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+app.listen(process.env.PORT, () =>
+  console.log(`🚀 Server running on port ${process.env.PORT}`)
+);
